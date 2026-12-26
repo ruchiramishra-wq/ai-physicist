@@ -1,0 +1,39 @@
+# Python virtual environments
+.venv/
+venv/
+
+# Python-generated files
+__pycache__/
+*.py[cod]
+
+# VS Code configuration
+.vscode/
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*credentials*.json
+*service-account*.json
+
+# Testing and debugging
+.pytest_cache/
+*.log
+logs/
+
+# Experimental runs
+runs/
+
+# Local databases and checkpoints
+*.sqlite
+*.sqlite3
+*.db
+
+# Jupyter notebooks
+.ipynb_checkpoints/
+
+# Operating system files
+.DS_Store
+Thumbs.db

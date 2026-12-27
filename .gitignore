@@ -25,6 +25,7 @@ logs/
 
 # Experimental runs
 runs/
+results/
 
 # Local databases and checkpoints
 *.sqlite

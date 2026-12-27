@@ -15,6 +15,8 @@ from actions import student_tools, action_node
 from instructions import student_prompt, student_context, adapt_newtonbench_prompt
 from tools import EXPERIMENT_CONFIG, ACTIVE_MODULE
 
+from evaluation import evaluate_student
+
 model = ChatOllama(
     model="qwen3.5:9b",
     base_url="http://127.0.0.1:11434",
@@ -170,6 +172,14 @@ if __name__ == "__main__":
             initial_state,
             config={"recursion_limit": 24}
         )
+    evaluation = evaluate_student(
+    result,
+    ACTIVE_MODULE,
+    EXPERIMENT_CONFIG
+)
+
+    print("\n========== EVALUATION ==========")
+    print(evaluation)
 
     print("\n========== FINAL REPORT ==========")
     print(result["final_report"])

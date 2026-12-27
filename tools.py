@@ -1,6 +1,5 @@
 from langchain_core.tools import tool
-import modules.m0_gravity as gravity
-import modules.m1_coulomb_force as coulomb
+import importlib
 from typing import Literal
 import subprocess
 import tempfile
@@ -12,18 +11,29 @@ from langchain_core.messages import ToolMessage
 from langgraph.prebuilt.tool_node import ToolRuntime
 from langgraph.types import Command
 
-MODULE_REGISTRY = {
-    "gravity": gravity,
-    "coulomb": coulomb
-}
-EXPERIMENT_CONFIG = {
-    "difficulty": "easy",
-    "system": "vanilla_equation",
-    "law_version": "v0",
-    "noise_level": 0.0
-}
-ACTIVE_MODULE = MODULE_REGISTRY["gravity"]
+ACTIVE_MODULE = None
 
+EXPERIMENT_CONFIG = {}
+
+
+def configure_experiment(task: dict):
+
+    global ACTIVE_MODULE
+
+    ACTIVE_MODULE = importlib.import_module(
+        f"modules.{task['module']}"
+    )
+
+    EXPERIMENT_CONFIG.clear()
+
+    EXPERIMENT_CONFIG.update({
+        "difficulty": task["difficulty"],
+        "law_version": task["law_version"],
+        "system": task["system"],
+        "noise_level": task["noise_level"]
+    })
+
+    return ACTIVE_MODULE
 
 def execute_experiment(parameters: dict):
     """
@@ -46,9 +56,10 @@ def execute_experiment(parameters: dict):
     )
 
 DOCKER_IMAGE = "math-sandbox:1.0"
+EVALUATION_IMAGE = "evaluation-sandbox:1.0"
+
 TIMEOUT = 10
 MAX_OUTPUT = 4096
-
 DOCKER_OPTIONS = [
     "--network", "none",
     "--memory", "512m",
@@ -82,14 +93,18 @@ def execute_analysis(code: str) -> str:
 
     python_code = "import numpy as np\nimport sympy as sp\n" + code
 
+    return run_in_docker(python_code, DOCKER_IMAGE)
+
+
+def run_in_docker(python_code: str, image: str) -> str:
+
     container = subprocess.run(
-        ["docker", "create", "-i", *DOCKER_OPTIONS, DOCKER_IMAGE],
+        ["docker", "create", "-i", *DOCKER_OPTIONS, image],
         capture_output=True,
         text=True,
         check=True,
         timeout=15
     )
-
     container_id = container.stdout.strip()
 
     try:

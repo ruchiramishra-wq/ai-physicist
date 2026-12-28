@@ -38,11 +38,6 @@ def action_response(
 
 MAX_INPUTS_PER_ROUND = 20
 
-ALLOWED_INPUTS = {
-    "mass1",
-    "mass2",
-    "distance"
-}
 
 @tool
 def run_experiment(
@@ -93,22 +88,20 @@ def run_experiment(
     # Validate every input before executing the batch
 
     for point in parameters:
-
-        if set(point) != ALLOWED_INPUTS:
+        if not point:
             return action_response(
                 runtime,
-                "Invalid experimental parameters."
+                "Provide experimental parameters."
             )
 
-        if not all(
-            math.isfinite(value) 
-            for value in point.values()
-        ):
-            return action_response(
-                runtime,
-                "Provide finite numerical values."
-            )
-
+    if not all(
+        math.isfinite(value)
+        for value in point.values()
+    ):
+        return action_response(
+            runtime,
+            "Provide finite numerical values."
+        )
     # Prepare storage for experimental records
 
     records = {}

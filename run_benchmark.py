@@ -14,6 +14,12 @@ from student import student_agent
 from state import initialize_student_state
 from evaluation import evaluate_student
 
+from observability import setup_tracing
+
+tracer_provider = setup_tracing(
+    project_name="student-v1"
+)
+
 RESULTS_DIR = Path("results") / "student_v1"
 
 EXPERIMENT_BUDGET = 10

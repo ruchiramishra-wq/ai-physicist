@@ -1,6 +1,7 @@
 import importlib
 import json
 import time
+import pandas as pd
 
 from pathlib import Path
 from run_master import discover_modules
@@ -17,11 +18,10 @@ from evaluation import evaluate_student
 from observability import setup_tracing
 
 tracer_provider = setup_tracing(
-    project_name="student-v1"
+    project_name="student-baseline-v1"
 )
 
-RESULTS_DIR = Path("results") / "student_v1"
-
+RESULTS_DIR = Path("results") / "student_baseline_v1"
 EXPERIMENT_BUDGET = 10
 
 def get_task_id(task: dict) -> str:
@@ -179,9 +179,107 @@ def run_single_task(task: dict):
     save_json(result_path, record)
 
     return record
+def initialize_summary(tasks: list) -> pd.DataFrame:
+
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+
+    rows = []
+
+    for index, task in enumerate(tasks, start=1):
+
+        rows.append({
+            "question_number": index,
+            "task_id": get_task_id(task),
+            **task,
+            "status": "not_started",
+            "rmsle": None,
+            "exact_accuracy": None,
+            "symbolic_equivalent": None,
+            "notebook_id": None,
+            "error": None
+        })
+
+    summary = pd.DataFrame(rows)
+
+    summary.set_index("task_id", inplace=True)
+
+    # Restore previous results when resuming
+
+    for task_id in summary.index:
+
+        result_path = (
+            RESULTS_DIR / "evaluations" / f"{task_id}.json"
+        )
+
+        if result_path.exists():
+
+            with result_path.open("r", encoding="utf-8") as file:
+
+                record = json.load(file)
+
+            update_summary(summary, record, save=False)
+
+    save_summary(summary)
+
+    return summary
+    
+def update_summary(
+    summary: pd.DataFrame,
+    record: dict,
+    save: bool = True
+):
+
+    task_id = get_task_id(record["task"])
+
+    evaluation = record.get("evaluation", {})
+
+    summary.at[task_id, "status"] = record["status"]
+
+    summary.at[task_id, "rmsle"] = (
+        evaluation.get("rmsle")
+    )
+
+    summary.at[task_id, "exact_accuracy"] = (
+        evaluation.get("exact_accuracy")
+    )
+
+    summary.at[task_id, "symbolic_equivalent"] = (
+        evaluation.get("symbolic_equivalent")
+    )
+
+    summary.at[task_id, "notebook_id"] = (
+        record.get("notebook_id")
+    )
+
+    error = record.get("error") or evaluation.get("error")
+
+    if (
+        evaluation.get("submitted_law")
+        and evaluation.get("explanation") is None
+        and not error
+    ):
+        error = "Judge returned no valid response."
+
+    summary.at[task_id, "error"] = error
+
+    if save:
+        save_summary(summary)
+
+def save_summary(summary: pd.DataFrame):
+
+    summary_path = RESULTS_DIR / "summary.csv"
+
+    temporary_path = summary_path.with_suffix(".tmp")
+
+    summary.reset_index().to_csv(
+        temporary_path,
+        index=False
+    )
+
+    temporary_path.replace(summary_path)
 
 def run_benchmark(tasks: list):
-
+    summary = initialize_summary(tasks)
     total_tasks = len(tasks)
 
     for index, task in enumerate(tasks, start=1):
@@ -210,7 +308,7 @@ def run_benchmark(tasks: list):
                     continue
 
                 if record["status"] == "pending_evaluation":
-
+                    record.pop("error", None)
                     print("Evaluating saved submission.")
 
                     module = tools.configure_experiment(task)
@@ -227,13 +325,13 @@ def run_benchmark(tasks: list):
                     del record["final_report"]
 
                     save_json(result_path, record)
-
+                    update_summary(summary, record)
                     print(evaluation)
 
                     continue
 
             record = run_single_task(task)
-
+            update_summary(summary, record)
             print("\nEvaluation:")
             print(record["evaluation"])
 
@@ -242,32 +340,52 @@ def run_benchmark(tasks: list):
             print(f"Task failed: {task_id}")
             print(f"Error: {error}")
 
-            continue
+            if result_path.exists():
 
+                with result_path.open(
+                    "r", encoding="utf-8"
+                ) as file:
+
+                    record = json.load(file)
+
+            else:
+
+                record = {
+                    "task": task,
+                    "notebook_id": None,
+                    "status": "failed"
+                }
+
+            record["error"] = (
+                f"{type(error).__name__}: {error}"
+            )
+
+            save_json(result_path, record)
+            update_summary(summary, record)
+        
 if __name__ == "__main__":
 
     tasks = generate_tasks()
 
     print(f"Total tasks available: {len(tasks)}")
 
-    pilot_configurations = [
-        ("m0_gravity", "easy", "v0", "vanilla_equation"),
-        ("m0_gravity", "easy", "v0", "simple_system"),
-        ("m1_coulomb_force", "medium", "v1", "vanilla_equation")
-    ]
+    assert len(tasks) == 324
 
-    pilot_tasks = [
-        task for task in tasks
-        if (
-            task["module"],
-            task["difficulty"],
-            task["law_version"],
-            task["system"]
-        ) in pilot_configurations
-    ]
+    assert len({
+        get_task_id(task) for task in tasks
+    }) == 324
 
-    assert len(pilot_tasks) == 3
+    save_summary(tasks)
 
-    print(f"Running {len(pilot_tasks)} pilot tasks.")
+    start_time = time.perf_counter()
 
-    run_benchmark(pilot_tasks)
+    run_benchmark(tasks)
+
+    elapsed_time = time.perf_counter() - start_time
+
+    print("\nBenchmark finished.")
+
+    print(
+        f"Total execution time: "
+        f"{elapsed_time / 3600:.2f} hours"
+    )

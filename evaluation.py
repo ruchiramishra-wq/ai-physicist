@@ -1,3 +1,10 @@
+import re
+
+from modules.common.prompts_base import (
+    SYMBOLIC_EQUIVALENCE_JUDGE_PROMPT
+)
+
+from utils.call_llm_api import call_llm_api
 import json
 
 from tools import (
@@ -9,9 +16,69 @@ from utils.vanilla_agent import _extract_final_law
 
 from modules.common.evaluation import (
     extract_formula_from_function,
-    llm_symbolic_equivalence_judge,
     calculate_exact_accuracy
 )
+
+
+
+
+
+def judge_with_explanation(llm_formula_str: str, gt_formula_str: str, param_description: str, judge_model_name: str = "nemotron-ultra", trial_info=None) -> tuple[bool,str|None]:
+    """
+    Use LLM to determine if two formulas are mathematically equivalent.
+    Allows up to 3 retries if there is any error or if the answer cannot be matched.
+    
+    Args:
+        llm_formula_str: String representation of LLM's formula
+        gt_formula_str: String representation of ground truth formula
+        param_description: String representation of the parameter descriptions
+        judge_model_name: name of model as LLM judge
+        trial_info: Optional trial information dictionary
+        
+    Returns:
+        Tuple of (Boolean indicating if formulas are mathematically equivalent, Judge's explanation for the rating string or None)
+    """
+    max_retries = 3
+    for attempt in range(1, max_retries + 1):
+        try:
+            # Format the prompt with the two equations
+            prompt = SYMBOLIC_EQUIVALENCE_JUDGE_PROMPT.format(
+                equation1=gt_formula_str,
+                equation2=llm_formula_str,
+                param_description=param_description
+            ) 
+
+            messages = [{"role": "system", 'content': "detailed thinking on"}] if "nemotron" in judge_model_name else []
+            messages.append({"role": "user", "content": prompt})
+            response, reasoning_response, _ = call_llm_api(messages, model_name=judge_model_name, temperature=0.6, trial_info=trial_info)
+            
+            if response is None:
+                print(f"[LLM Judge] Attempt {attempt}: No response received. Retrying...")
+                continue
+                
+            # Parse the response to extract YES/NO from "Answer: YES/NO" format
+            response_upper = response.strip().upper()
+            
+            # Look for "Answer:" followed by YES or NO
+            answer_match = re.search(r'ANSWER:\s*(YES|NO)', response_upper)
+            if answer_match:
+                answer = answer_match.group(1)
+                return answer == "YES",response
+                         
+            # Fallback: search for the last occurrence of YES or NO
+            all_matches = re.findall(r'\b(YES|NO)\b', response_upper)
+            if all_matches:
+                last_answer = all_matches[-1]
+                return last_answer == "YES", response
+            else:
+                print(f"[LLM Judge] Attempt {attempt}: Could not find 'Answer: YES/NO' in response. Retrying...")
+                continue
+        except Exception as e:
+            print(f"[LLM Judge] Attempt {attempt}: Exception occurred: {e}. Retrying...")
+            continue
+    print(f"[LLM Judge] All {max_retries} attempts failed. Returning False.")
+    return False, None
+
 
 def evaluate_numerically(
     submitted_law: str,
@@ -77,7 +144,7 @@ def evaluate_symbolically(
         ground_truth_law
     )
 
-    equivalent = llm_symbolic_equivalence_judge(
+    equivalent, explanation = judge_with_explanation(
         llm_formula_str=submitted_law,
         gt_formula_str=ground_truth_formula,
         param_description=module.PARAM_DESCRIPTION,
@@ -88,6 +155,7 @@ def evaluate_symbolically(
 
     return {
         "symbolic_equivalent": equivalent,
+        "explanation": explanation,
         "exact_accuracy": exact_accuracy
     }
 

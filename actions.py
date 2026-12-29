@@ -94,15 +94,15 @@ def run_experiment(
                 "Provide experimental parameters."
             )
 
-    if not all(
-        math.isfinite(value)
-        for value in point.values()
-    ):
-        return action_response(
-            runtime,
-            "Provide finite numerical values."
-        )
-    # Prepare storage for experimental records
+        if not all(
+            math.isfinite(value)
+            for value in point.values()
+        ):
+            return action_response(
+                runtime,
+                "Provide finite numerical values."
+            )
+        # Prepare storage for experimental records
 
     records = {}
     observations = []

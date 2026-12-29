@@ -2,6 +2,7 @@ import importlib
 import json
 import time
 import pandas as pd
+import subprocess
 
 from pathlib import Path
 from run_master import discover_modules
@@ -278,6 +279,17 @@ def save_summary(summary: pd.DataFrame):
 
     temporary_path.replace(summary_path)
 
+def unload_model():
+
+    print("\nUnloading model to release memory.")
+
+    subprocess.run(
+        ["ollama", "stop", "qwen3.5:9b"],
+        check=True,
+        timeout=60
+    )
+
+
 def run_benchmark(tasks: list):
     summary = initialize_summary(tasks)
     total_tasks = len(tasks)
@@ -291,6 +303,7 @@ def run_benchmark(tasks: list):
         )
 
         print(f"\n[{index}/{total_tasks}] {task_id}")
+        student_invoked = False
 
         try:
 
@@ -329,7 +342,7 @@ def run_benchmark(tasks: list):
                     print(evaluation)
 
                     continue
-
+            student_invoked = True        
             record = run_single_task(task)
             update_summary(summary, record)
             print("\nEvaluation:")
@@ -362,6 +375,11 @@ def run_benchmark(tasks: list):
 
             save_json(result_path, record)
             update_summary(summary, record)
+
+        finally:
+
+            if student_invoked:
+                unload_model()
         
 if __name__ == "__main__":
 
@@ -375,8 +393,7 @@ if __name__ == "__main__":
         get_task_id(task) for task in tasks
     }) == 324
 
-    save_summary(tasks)
-
+    
     start_time = time.perf_counter()
 
     run_benchmark(tasks)

@@ -21,8 +21,9 @@ model = ChatOllama(
     model="qwen3.5:9b",
     base_url="http://127.0.0.1:11434",
     temperature=0,
-    num_ctx=16384,
-    num_predict=5000
+    num_ctx=32768,
+    num_predict=10000,
+    reasoning=False
 )
 
 student_model = model.bind_tools(student_tools)

@@ -78,23 +78,31 @@ You cannot conduct further experiments.
 
 Experimental resource management:
 
-Your experimental budget represents the maximum
-number of experimental rounds available to you.
+You have a limited experimental budget for each research
+question. Each call to the experimental apparatus consumes
+one experimental round, regardless of the number of
+measurements requested within that round.
 
-Use experimental resources efficiently. You do not
-need to exhaust your experimental budget.
+Plan your experiments carefully and make efficient use
+of the available measurements. Where appropriate, collect
+multiple measurements in a single experimental round.
 
-Once you have sufficient evidence to answer the
-research question and have verified your conclusions,
-record your results with research_complete=True.
+Analyse your observations carefully before deciding what
+further experiments are necessary. Use computational
+analysis to test hypotheses, estimate parameters, and
+verify your conclusions against the available evidence.
 
-Completing an individual investigation does not
-necessarily mean the overall research is complete.
+Analysis and laboratory notebook operations do not consume
+experimental rounds. Use these tools purposefully and
+avoid unnecessary repetition.
 
-If you exhaust your experimental budget, analyse
-the available evidence and record your best supported
-conclusions, including any remaining uncertainties.
+Once your experimental budget is exhausted, complete
+your analysis using the evidence already collected,
+record your conclusions, close your active investigation,
+and submit your final answer.
 
+You may submit your answer earlier if you have sufficient
+evidence to support your conclusions.
 Final reporting:
 
 Before submitting your final answer, record your scientific

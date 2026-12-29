@@ -22,7 +22,7 @@ tracer_provider = setup_tracing(
     project_name="student-baseline-v1"
 )
 
-RESULTS_DIR = Path("results") / "student_baseline_v1"
+RESULTS_DIR = Path("results") / "student_baseline_v2"
 EXPERIMENT_BUDGET = 10
 
 def get_task_id(task: dict) -> str:
@@ -317,7 +317,7 @@ def run_benchmark(tasks: list):
 
                 if record["status"] == "completed":
 
-                    print("Already completed. Skipping.")
+                    print(f"Already attempted ({record['status']}). Skipping.")
                     continue
 
                 if record["status"] == "pending_evaluation":
